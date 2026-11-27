@@ -1,0 +1,52 @@
+
+name: MaskTweak Build Check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build iPhone app
+        run: |
+          xcodebuild \
+            -project MaskTweak.xcodeproj \
+            -scheme MaskTweak \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Check app size
+        run: |
+          APP="build/Build/Products/Release-iphoneos/MaskTweak.app"
+          echo "APP CONTENTS:"
+          ls -lah "$APP"
+          echo "APP SIZE:"
+          du -sh "$APP"
+          echo "EXECUTABLE SIZE:"
+          ls -lh "$APP/MaskTweak"
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/MaskTweak.app Payload/
+          zip -r MaskTweak-check.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaskTweak-check
+          path: MaskTweak-check.ipa
